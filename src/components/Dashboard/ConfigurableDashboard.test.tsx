@@ -282,6 +282,27 @@ describe('ConfigurableDashboard', () => {
         await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     };
 
+    /** Returns what tells the grid's container a new width, as the browser would */
+    const watchWidths = () => {
+        const observers: { callback: ResizeObserverCallback, element?: Element }[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            observer: { callback: ResizeObserverCallback, element?: Element };
+            constructor(callback: ResizeObserverCallback) {
+                this.observer = { callback };
+                observers.push(this.observer);
+            }
+            observe(element: Element) { this.observer.element = element; }
+            unobserve() {}
+            disconnect() {}
+        });
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
+        return (width: number) => {
+            const grid = document.querySelector('.react-grid-layout')!.parentElement;
+            observers.filter(o => o.element === grid).forEach(o =>
+                o.callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver));
+        };
+    };
+
     const savedState = () => JSON.parse(localStorage.getItem('dashboard-state')!);
 
     test('rebuilds the layouts of a saved state without them', async () => {
@@ -471,25 +492,11 @@ describe('ConfigurableDashboard', () => {
     });
 
     test('survives a page that changes its width', async () => {
-        // Arrange: catch what the browser would tell the grid's container
-        const observers: { callback: ResizeObserverCallback, element?: Element }[] = [];
-        vi.stubGlobal('ResizeObserver', class {
-            observer: { callback: ResizeObserverCallback, element?: Element };
-            constructor(callback: ResizeObserverCallback) {
-                this.observer = { callback };
-                observers.push(this.observer);
-            }
-            observe(element: Element) { this.observer.element = element; }
-            unobserve() {}
-            disconnect() {}
-        });
-        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
-        const { container } = renderDashboard();
+        // Arrange
+        const report = watchWidths();
+        renderDashboard();
         await expectWidgets(ALL_IDS);
         const before = savedState().layouts;
-        const grid = container.querySelector('.react-grid-layout')!.parentElement;
-        const report = (width: number) => observers.filter(o => o.element === grid).forEach(o =>
-            o.callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver));
 
         // Act: there and back, as when a phone is rotated
         for (const width of [0, 1116, 500, 1116]) {
@@ -499,6 +506,34 @@ describe('ConfigurableDashboard', () => {
         // Assert
         await expectWidgets(ALL_IDS);
         expect(savedState().layouts).toEqual(before);
+    });
+
+    test('settles when the width jumps again before the grid has caught up', async () => {
+        // Arrange
+        containerWidth.mockReturnValue(1116);
+        const report = watchWidths();
+        const { container } = renderDashboard();
+        await expectWidgets(ALL_IDS);
+        const places = () => [...container.querySelectorAll<HTMLElement>('.react-grid-item')].map(o => o.style.transform + o.style.width);
+        const before = places();
+
+        // Act
+        for (let turn = 0; turn < 10; turn++) {
+            report(500);
+            await new Promise(resolve => setTimeout(resolve, turn));
+            report(1116);
+            await new Promise(resolve => setTimeout(resolve, turn));
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        // Assert: every tile back in its place, and nothing moves by itself any more
+        expect(places()).toEqual(before);
+        const moved = vi.fn();
+        const observer = new MutationObserver(moved);
+        observer.observe(container, { attributes: true, subtree: true, attributeFilter: ['style'] });
+        await new Promise(resolve => setTimeout(resolve, 200));
+        observer.disconnect();
+        expect(moved).not.toHaveBeenCalled();
     });
 
     test('keeps the place a widget was dragged to', async () => {

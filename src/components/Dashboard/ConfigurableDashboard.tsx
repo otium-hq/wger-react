@@ -12,9 +12,9 @@ import { WeightCard } from "@/components/Dashboard/WeightCard";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     getBreakpointFromWidth,
+    GridLayout,
     Layout,
     LayoutItem,
-    Responsive,
     ResponsiveLayouts,
     useContainerWidth,
 } from "react-grid-layout";
@@ -326,15 +326,19 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
     });
 
     /*
-     * Only a drag or a resize changes the saved layouts. The grid also reports the ones
-     * it worked out itself, from its own copy, which lags one update behind the layouts
-     * passed in: storing those too made both sides overwrite each other endlessly when
-     * the width jumped, e.g. when a phone is rotated.
+     * The breakpoint is picked here and not by the library's Responsive grid: that one
+     * keeps a second copy of the layout, and when the width jumps twice in a row, e.g.
+     * when a phone is rotated, the two copies overwrite each other endlessly. For the
+     * same reason only a drag or a resize changes the saved layouts.
      */
+    const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width);
+    const layout = useMemo(
+        () => layouts[breakpoint] ?? generateDefaultLayouts(visibleWidgets)[breakpoint],
+        [layouts, breakpoint, visibleWidgets]
+    );
     const keepLayout = useCallback((currentLayout: Layout) => {
-        const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width);
         setLayouts((prev) => ({ ...prev, [breakpoint]: currentLayout }));
-    }, [width]);
+    }, [breakpoint]);
 
     // Reset to defaults for all available widgets and make all widgets visible
     const handleResetLayout = useCallback(() => {
@@ -383,9 +387,7 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
     const gridProps = useMemo(
         () => ({
             className: "layout",
-            layouts: layouts,
-            breakpoints: BREAKPOINT_WIDTHS,
-            cols: { lg: 12, md: 12, sm: 12, xs: 12 },
+            layout: layout,
             onDragStop: keepLayout,
             onResizeStop: keepLayout,
             dragConfig: {
@@ -396,12 +398,12 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
                 enabled: isEditMode,
             },
             gridConfig: {
-                rowHeight: 100,
-                margin: [16, 16],
-                containerPadding: [0, 0],
+                cols: 12,
+                rowHeight: 150,
+                margin: [10, 10] as const,
             },
         }),
-        [layouts, isEditMode, keepLayout]
+        [layout, isEditMode, keepLayout]
     );
 
     return (
@@ -477,7 +479,7 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
 
             <Box ref={containerRef}>
                 {mounted && (
-                    <Responsive {...gridProps} width={width}>
+                    <GridLayout {...gridProps} width={width}>
                         {visibleWidgets.map((widget) => {
                             const WidgetComponent = widget.component;
                             return (
@@ -501,7 +503,7 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
                                 </Box>
                             );
                         })}
-                    </Responsive>
+                    </GridLayout>
                 )}
             </Box>
         </Box>
