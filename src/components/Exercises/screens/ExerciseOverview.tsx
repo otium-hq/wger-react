@@ -111,7 +111,8 @@ export const ExerciseOverviewList = () => {
             });
         }
 
-        return filteredExercises;
+        // The ones with an image come first
+        return [...filteredExercises].sort((a, b) => Number(!!b.mainImage) - Number(!!a.mainImage));
     }, [exerciseQuery.data, selectedCategories, selectedEquipment, selectedMuscles]);
 
     // Should be a multiple of three, since there are three columns in the grid

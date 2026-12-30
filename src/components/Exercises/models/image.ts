@@ -8,6 +8,14 @@ export enum ImageStyle {
     OTHER,
 }
 
+// The licenses every wger server has, by their id
+export const IMAGE_LICENSES: Record<number, { name: string, url: string }> = {
+    1: { name: "CC BY-SA 3.0", url: "https://creativecommons.org/licenses/by-sa/3.0/deed.en" },
+    2: { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/deed.en" },
+    3: { name: "CC0", url: "https://creativecommons.org/publicdomain/zero/1.0/" },
+    4: { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
+};
+
 export class ExerciseImage {
 
     constructor(
@@ -23,6 +31,7 @@ export class ExerciseImage {
         public derivativeSourceUrl?: string,
         public style?: number,
         public isAi: boolean = false,
+        public licenseId?: number,
     ) {}
 }
 
@@ -41,6 +50,7 @@ export class ExerciseImageAdapter implements Adapter<ExerciseImage> {
             item.license_derivative_source_url,
             item.style,
             item.is_ai_generated ?? false,
+            item.license,
         );
     }
 

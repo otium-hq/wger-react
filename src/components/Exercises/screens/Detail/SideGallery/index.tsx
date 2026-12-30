@@ -1,8 +1,24 @@
-import { Card, CardMedia } from '@mui/material';
+import { Card, CardMedia, Link, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import { ExerciseImage } from "@/components/Exercises/models/image";
+import { ExerciseImage, IMAGE_LICENSES } from "@/components/Exercises/models/image";
 import { ExerciseVideo } from "@/components/Exercises/models/video";
 import React from 'react';
+
+const ImageCredits = ({ image }: { image: ExerciseImage }) => {
+    const license = image.licenseId ? IMAGE_LICENSES[image.licenseId] : undefined;
+    const credits = [
+        { key: "title", text: image.title, url: image.objectUrl },
+        { key: "author", text: image.author, url: image.authorUrl },
+        { key: "license", text: license?.name, url: license?.url },
+    ].filter(credit => credit.text);
+
+    return <Typography variant="caption" component="div" sx={{ px: 1, overflowWrap: "anywhere" }}>
+        {credits.map((credit, index) => <React.Fragment key={credit.key}>
+            {index > 0 && " · "}
+            {credit.url ? <Link href={credit.url}>{credit.text}</Link> : credit.text}
+        </React.Fragment>)}
+    </Typography>;
+};
 
 type SideGalleryProps = {
     mainImage: ExerciseImage | undefined;
@@ -20,6 +36,7 @@ export const SideGallery = ({ mainImage, sideImages }: SideGalleryProps) => {
                         image={mainImage.url}
                         alt=""
                     />
+                    <ImageCredits image={mainImage} />
                 </Card>
             </Grid>}
             {sideImages.map(img => (
@@ -31,6 +48,7 @@ export const SideGallery = ({ mainImage, sideImages }: SideGalleryProps) => {
                             sx={{ height: 120 }}
                             alt=""
                         />
+                        <ImageCredits image={img} />
                     </Card>
                 </Grid>
             ))}

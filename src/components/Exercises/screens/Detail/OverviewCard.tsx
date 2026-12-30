@@ -1,6 +1,5 @@
 import { Card, CardActionArea, CardContent, CardMedia, Chip, Typography, } from "@mui/material";
 import Tooltip from "@mui/material/Tooltip";
-import { ExerciseImagePlaceholder } from "@/components/Exercises/screens/Detail/ExerciseImagePlaceholder";
 import { Exercise } from "@/components/Exercises/models/exercise";
 import { Language } from "@/components/Exercises/models/language";
 import React from "react";
@@ -27,17 +26,15 @@ export const OverviewCard = ({ exercise, language }: OverviewCardProps) => {
                 id: exercise.id!,
                 slug: translation.nameSlug
             })}
-                            sx={{ minHeight: 330 }}>
+                            sx={{ minHeight: exercise.mainImage ? 330 : undefined }}>
                 {exercise.mainImage
-                    ? <CardMedia
+                    && <CardMedia
                         component="img"
                         image={exercise.mainImage.url}
                         sx={{ height: 200 }}
-                        alt="" />
-                    : <CardMedia>
-                        <ExerciseImagePlaceholder />
-                    </CardMedia>}
-                <CardContent>
+                        alt="" />}
+                {/* Without an image the category's label sits right above the name */}
+                <CardContent sx={{ pt: exercise.mainImage ? undefined : 5 }}>
                     <Tooltip title={translation.name} placement="top" arrow>
                         <Typography gutterBottom variant="h6" component="div" noWrap>
                             {translation.name}

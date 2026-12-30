@@ -56,4 +56,20 @@ describe("Test the exercise overview card component", () => {
         expect(screen.getByText("Barbell")).toBeInTheDocument();
         expect(screen.getByText("Rocks")).toBeInTheDocument();
     });
+
+    test("An exercise without an image has no empty box", () => {
+        // Arrange
+        const exercise = Object.assign(Object.create(Object.getPrototypeOf(testExerciseSquats)), testExerciseSquats, { images: [] });
+
+        // Act
+        render(
+            <BrowserRouter>
+                <OverviewCard exercise={exercise} />
+            </BrowserRouter>
+        );
+
+        // Assert
+        expect(screen.getByText("Squats")).toBeInTheDocument();
+        expect(screen.queryByTestId("PhotoIcon")).not.toBeInTheDocument();
+    });
 });
