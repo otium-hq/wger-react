@@ -9,7 +9,6 @@ import { NutritionCard } from "@/components/Dashboard/NutritionCard";
 import { RoutineCard } from "@/components/Dashboard/RoutineCard";
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";
 import { WeightCard } from "@/components/Dashboard/WeightCard";
-import isEqual from "lodash/isEqual";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     getBreakpointFromWidth,
@@ -327,15 +326,14 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
     });
 
     /*
-     * Only takes the layout of the breakpoint on screen. The grid reports the other
-     * breakpoints from its own copy, which lags one update behind the layouts passed
-     * in: taking those over too made both sides overwrite each other endlessly.
+     * Only a drag or a resize changes the saved layouts. The grid also reports the ones
+     * it worked out itself, from its own copy, which lags one update behind the layouts
+     * passed in: storing those too made both sides overwrite each other endlessly when
+     * the width jumped, e.g. when a phone is rotated.
      */
-    const handleLayoutChange = useCallback((currentLayout: Layout) => {
+    const keepLayout = useCallback((currentLayout: Layout) => {
         const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width);
-        setLayouts((prev) => isEqual(prev[breakpoint], currentLayout)
-            ? prev
-            : { ...prev, [breakpoint]: currentLayout });
+        setLayouts((prev) => ({ ...prev, [breakpoint]: currentLayout }));
     }, [width]);
 
     // Reset to defaults for all available widgets and make all widgets visible
@@ -388,7 +386,8 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
             layouts: layouts,
             breakpoints: BREAKPOINT_WIDTHS,
             cols: { lg: 12, md: 12, sm: 12, xs: 12 },
-            onLayoutChange: handleLayoutChange,
+            onDragStop: keepLayout,
+            onResizeStop: keepLayout,
             dragConfig: {
                 enabled: isEditMode,
                 handle: isEditMode ? undefined : ".no-drag",
@@ -402,7 +401,7 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
                 containerPadding: [0, 0],
             },
         }),
-        [layouts, isEditMode, handleLayoutChange]
+        [layouts, isEditMode, keepLayout]
     );
 
     return (

@@ -11,7 +11,7 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testBodyWeightCategory } from "@/tests/weight/testData";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -244,6 +244,8 @@ describe('ConfigurableDashboard', () => {
 
     afterEach(() => {
         containerWidth.mockRestore();
+        vi.unstubAllGlobals();
+        delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
     });
 
     const renderDashboard = (props: { enabledWidgetIds?: string[] } = {}) => render(
@@ -466,6 +468,58 @@ describe('ConfigurableDashboard', () => {
         await expectWidgets(ALL_IDS);
 
         expect(savedState().layouts.lg).toEqual(layouts.lg.map(item => expect.objectContaining(item)));
+    });
+
+    test('survives a page that changes its width', async () => {
+        // Arrange: catch what the browser would tell the grid's container
+        const observers: { callback: ResizeObserverCallback, element?: Element }[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            observer: { callback: ResizeObserverCallback, element?: Element };
+            constructor(callback: ResizeObserverCallback) {
+                this.observer = { callback };
+                observers.push(this.observer);
+            }
+            observe(element: Element) { this.observer.element = element; }
+            unobserve() {}
+            disconnect() {}
+        });
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
+        const { container } = renderDashboard();
+        await expectWidgets(ALL_IDS);
+        const before = savedState().layouts;
+        const grid = container.querySelector('.react-grid-layout')!.parentElement;
+        const report = (width: number) => observers.filter(o => o.element === grid).forEach(o =>
+            o.callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver));
+
+        // Act: there and back, as when a phone is rotated
+        for (const width of [0, 1116, 500, 1116]) {
+            act(() => report(width));
+        }
+
+        // Assert
+        await expectWidgets(ALL_IDS);
+        expect(savedState().layouts).toEqual(before);
+    });
+
+    test('keeps the place a widget was dragged to', async () => {
+        // A drag is measured against the parent, which happy-dom doesn't know
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+            configurable: true,
+            get(this: HTMLElement) { return this.parentElement; },
+        });
+        const { container } = renderDashboard();
+        await expectWidgets(ALL_IDS);
+        await enterEditMode();
+        const before = savedState().layouts;
+        const widget = container.querySelector('.react-grid-item')!;
+
+        fireEvent.mouseDown(widget, { clientX: 10, clientY: 10, button: 0 });
+        fireEvent.mouseMove(document, { clientX: 500, clientY: 10 });
+        fireEvent.mouseMove(document, { clientX: 900, clientY: 10 });
+        fireEvent.mouseUp(document, { clientX: 900, clientY: 10 });
+
+        await waitFor(() => expect(savedState().layouts.lg).not.toEqual(before.lg));
+        expect(savedState().layouts.md).toEqual(before.md);
     });
 
     test('only shows the widgets it is restricted to', async () => {
